@@ -1,30 +1,54 @@
 # BOES Audio Bar
 
-Ho creato BOES Audio Bar per il mio MacBook Pro con M1 Pro e il monitor **LG UltraWide 34WP75CP-B**. Dopo vari passaggi tra cuffie Bluetooth e monitor, l’audio dell’LG poteva andare a scatti o sparire. Volevo tenere i tasti del volume e poter cambiare cuffie, casse e microfono dalla barra dei menu.
+<p>
+  <img src="Artwork/Previews/AppIcon-Light.png" width="112" height="112" alt="BOES Audio Bar Dock icon in light appearance">
+  <img src="Artwork/Previews/AppIcon-Dark.png" width="112" height="112" alt="BOES Audio Bar Dock icon in dark appearance">
+</p>
 
-## Uso
+I built BOES Audio Bar for my **14-inch MacBook Pro with M1 Pro** and **LG UltraWide 34WP75CP-B**. After switching between Bluetooth headphones and the monitor a few times, the LG audio would sometimes stutter or cut out. I wanted to keep using the Mac’s volume keys for the monitor and choose my speakers and microphone from the menu bar.
 
-- Apri l’icona **!B** nella barra dei menu per scegliere l’ingresso e l’uscita. Trascina i cursori per regolare il volume di uscita e il livello del microfono sui dispositivi compatibili.
-- Con l’LG selezionato, usa subito il cursore o i tasti del Mac. L’app prova a leggere il volume dal monitor. Se il collegamento restituisce una risposta vuota, come nelle prove via Revodok, i tasti ripartono dall’ultimo valore memorizzato o dal 30% al primo uso. Il monitor riceve una modifica solo quando usi un controllo del volume.
-- I tasti del Mac controllano l’uscita attiva. Quando controlli l’LG con la tastiera, un indicatore mostra il livello inviato o lo stato del muto. Al primo uso macOS può chiedere un’autorizzazione per i tasti. macOS gestisce i passaggi automatici alle cuffie Bluetooth.
-- Apri **Permessi** per vedere lo stato di Accessibilità e raggiungere le relative impostazioni di macOS. Una nuova build locale con firma ad hoc può richiedere di autorizzare nuovamente l’app.
-- Attiva **Avvia al login** per ritrovare l’app nella barra dei menu quando accedi al Mac.
-- Fai clic destro sull’icona del Dock e scegli **Nascondi dal Dock** per tenere l’app nella barra dei menu. Da **!B** puoi scegliere **Mostra nel Dock** o terminare l’app con **Esci**.
+## Using the app
 
-## Configurazione di riferimento
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Artwork/Previews/MenuMark-on-dark.png">
+  <img src="Resources/MenuMark.png" width="28" height="20" alt="BOES Audio Bar menu bar icon">
+</picture>
+Click **!B** in the menu bar. Choose your speakers or headphones under **Uscita** (output) and your microphone under **Ingresso** (input). The sliders adjust output volume and microphone gain on devices that support them.
 
-MacBook Pro 14″ con Apple M1 Pro, LG 34WP75CP-B e collegamento HDMI tramite UGREEN Revodok Pro 2102. L’audio passa direttamente dal dispositivo scelto in macOS. L’app usa Swift, AppKit e Core Audio per mostrare e selezionare i dispositivi. Per regolare gli altoparlanti dell’LG invia comandi DDC/CI tramite funzioni private di IOKit su Apple silicon. Il muto porta il volume a zero e una seconda pressione ripristina il livello memorizzato.
+- **Volume keys.** With the LG selected, volume up, volume down and mute control its built-in speakers. An on-screen indicator shows the level sent to the monitor. Press mute again to restore the previous volume. When macOS switches to Bluetooth headphones, the keys follow the active output.
+- **Remembered volume.** The app reads the LG’s volume when the connection supports it. My Revodok passes volume commands to the monitor. When a read returns an empty reply, as it does on that dock, the app uses the last saved level, or 30% on first use. It sends a new level when you press a volume key, click mute or move the slider.
+- **Permissions.** Open **Permessi** to check Accessibility access for the volume keys and open the relevant macOS settings. macOS may ask for permission again after an update signed with an ad hoc signature.
+- **Login and Dock.** Enable **Avvia al login** to start the app when you sign in. To keep it in the menu bar only, right-click the Dock icon and choose **Nascondi dal Dock**. Use **Mostra nel Dock** to bring it back, or **Esci** to quit.
 
-Su questa configurazione ho verificato i tasti del Mac guardando cambiare il livello nel menu dell’LG. Una clip locale ha continuato a riprodursi durante tre passaggi di andata e ritorno tra le casse del Mac e l’LG. Ho provato anche il cambio di microfono e l’opzione di avvio al login dal menu.
+## Tested setup
 
-## Compilazione
+| Component | Tested with |
+| --- | --- |
+| Mac | 14-inch MacBook Pro with Apple M1 Pro |
+| Monitor | LG UltraWide 34WP75CP-B |
+| Connection | HDMI through a UGREEN Revodok Pro 2102 |
 
-Servono macOS 13 o successivo e Swift 6.1 o successivo per compilare. Esegui `./Scripts/build-app.sh` e copia in Applicazioni la `BOES Audio Bar.app` indicata nell’ultima riga. Di solito si trova in `.build`. Se i sorgenti sono su iCloud Drive, il pacchetto firmato viene salvato nella cache locale e `.build` contiene un collegamento all’app.
+On this setup I verified the volume keys against the monitor’s own volume display. A local video kept playing through three round trips between the Mac speakers and the LG. I also tested microphone selection and launch at login.
 
-Esegui i test con `swift test --disable-xctest`. Le prove automatiche simulano anche il ritorno dalle cuffie all’LG mentre un comando volume è ancora in corso.
+The app uses Swift, AppKit and Core Audio. macOS routes audio directly to the selected device and manages automatic Bluetooth switching. For the LG speakers, the app sends DDC/CI volume commands through private IOKit functions on Apple silicon.
 
-Lo script usa una firma ad hoc per le prove locali. Per firmare le build successive con la stessa identità del Portachiavi, imposta `BOES_CODE_SIGN_IDENTITY` con il nome del certificato.
+## Build and test
 
-Con Xcode 26 o successivo, la compilazione usa l’icona a livelli `Artwork/AppIcon.icon`. Per verificare la build Liquid Glass usa `BOES_REQUIRE_GLASS_ICON=1 ./Scripts/build-app.sh`. Con i soli Command Line Tools, la compilazione normale usa le varianti raster chiara e scura incluse. [Icon Composer](https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer)
+Building requires macOS 13 or later and Swift 6.1 or later. Run these commands from the repository root.
 
-Il trasporto DDC per Apple silicon è adattato da [m1ddc](https://github.com/waydabber/m1ddc) e conserva la [licenza MIT](Sources/LGDDC/LICENSE).
+```sh
+./Scripts/build-app.sh
+swift test --disable-xctest
+```
+
+Copy `BOES Audio Bar.app` from the path printed by the build script into Applications. The bundle normally lives in `.build`. For a checkout on iCloud Drive, the script stores the signed bundle in a local cache and puts a link to it in `.build`.
+
+The tests cover rapid volume-key presses, switching back from headphones while an LG command is still in flight, mute restoration and recovery from a failed volume command.
+
+The build script uses ad hoc signing by default. To reuse a signing identity from your Keychain across builds, set `BOES_CODE_SIGN_IDENTITY` to the certificate name.
+
+Xcode 26 or later builds the native Liquid Glass icon from `Artwork/AppIcon.icon`. Use `BOES_REQUIRE_GLASS_ICON=1 ./Scripts/build-app.sh` to require that icon. With only the Command Line Tools installed, the script uses the included light and dark raster artwork. [Apple Icon Composer documentation](https://developer.apple.com/documentation/xcode/creating-your-app-icon-using-icon-composer)
+
+## Acknowledgments
+
+The Apple silicon DDC transport is adapted from m1ddc and retains its MIT license. [m1ddc](https://github.com/waydabber/m1ddc) · [License notice](Sources/LGDDC/LICENSE)
