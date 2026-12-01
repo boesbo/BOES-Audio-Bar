@@ -3,6 +3,22 @@ import Testing
 @testable import BOESAudioBar
 
 struct LGVolumeTests {
+    @Test @MainActor func readoutTracksTheSentLevelAndDistinguishesMuteFromZero() {
+        let examples: [(Int, String)] = [
+            (0, "speaker.fill"), (5, "speaker.wave.1.fill"), (50, "speaker.wave.2.fill"),
+            (70, "speaker.wave.3.fill"), (100, "speaker.wave.3.fill")
+        ]
+        for (value, symbol) in examples {
+            let readout = VolumeReadout(level: LGVolumeLevel(value))
+            #expect(readout.speakerSymbol == symbol)
+            #expect(readout.fillFraction == CGFloat(value) / 100)
+        }
+        let muted = LGVolumeLevel(70).pressing(.mute)
+        #expect(VolumeReadout(level: muted).speakerSymbol == "speaker.slash.fill")
+        #expect(VolumeReadout(level: muted).fillFraction == 0)
+        #expect(VolumeReadout(level: muted.pressing(.mute)).fillFraction == 0.7)
+    }
+
     @Test func muteRestoresTheLastLevel() throws {
         let original = LGVolumeLevel(65)
         let muted = original.pressing(.mute)
