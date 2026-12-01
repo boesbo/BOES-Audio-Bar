@@ -127,6 +127,7 @@ struct AudioPopover: View {
                     language.text("Microphone level"),
                     value: Binding(get: { (model.inputLevel ?? 0) * 100 }, set: { model.setInputLevel($0 / 100) })
                 )
+                .id(model.inputID)
                 Image(systemName: "mic.fill").accessibilityHidden(true)
             }
             .font(.subheadline)
@@ -172,15 +173,40 @@ struct AudioPopover: View {
                 Image(systemName: "speaker.fill").accessibilityHidden(true)
             }
             levelSlider(language.text("Output volume"), value: value)
+                .id(model.outputID)
             Image(systemName: "speaker.wave.3.fill").accessibilityHidden(true)
         }
         .font(.subheadline)
     }
 
     private func levelSlider(_ title: String, value: Binding<Double>) -> some View {
-        Slider(value: value, in: 0...100) { Text(title) }
+        AudioLevelSlider(title: title, value: value, language: language)
+    }
+}
+
+private struct AudioLevelSlider: View {
+    let title: String
+    @Binding var value: Double
+    let language: AppLanguage
+    @State private var isEditing = false
+    @State private var editingValue = 0.0
+
+    private var displayedValue: Double { isEditing ? editingValue : value }
+
+    var body: some View {
+        Slider(value: Binding(
+            get: { displayedValue },
+            set: { level in
+                editingValue = level
+                value = level
+            }
+        ), in: 0...100, onEditingChanged: { editing in
+            // Device notifications can report an earlier or quantized value during a drag.
+            if editing { editingValue = value }
+            isEditing = editing
+        }) { Text(title) }
             .labelsHidden()
             .tint(.primary)
-            .accessibilityValue(language.percent(Int(value.wrappedValue.rounded())))
+            .accessibilityValue(language.percent(Int(displayedValue.rounded())))
     }
 }
