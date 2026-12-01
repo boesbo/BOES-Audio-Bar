@@ -1,84 +1,63 @@
-import ServiceManagement
 import SwiftUI
 
 @MainActor
 struct AudioPopover: View {
     @ObservedObject var model: AudioBarModel
     @ObservedObject var lg: LGVolume
-    @ObservedObject var keys: VolumeKeys
+    let showSettings: () -> Void
     let showAbout: () -> Void
+    let updateSize: (CGSize) -> Void
+    private var language: AppLanguage { model.language }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("BOES Audio Bar")
-                .font(.headline)
-            Divider()
-
-            devices("Uscita", icon: "speaker.wave.2", devices: model.outputs, selected: model.outputID, direction: .output)
-            outputVolume
-            Divider()
-            devices("Ingresso", icon: "mic", devices: model.inputs, selected: model.inputID, direction: .input)
-            inputVolume
-
-            if let message = model.message {
-                Text(message).font(.caption).foregroundStyle(.secondary)
-            }
-            Divider()
-            Toggle("Avvia al login", isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }))
-                .toggleStyle(.switch).controlSize(.small)
-            if model.loginNeedsApproval {
-                Button("Apri impostazioni Elementi login") { SMAppService.openSystemSettingsLoginItems() }
-                    .controlSize(.small)
-            }
-            permissionSection
-            HStack {
-                VStack(alignment: .leading, spacing: 6) {
-                    Button("Informazioni su BOES Audio Bar", action: showAbout)
-                    Button(model.dockVisible ? "Nascondi dal Dock" : "Mostra nel Dock") {
-                        model.setDockVisible(!model.dockVisible)
-                    }
-                }
-                .buttonStyle(.borderless)
-                .font(.caption)
-                Spacer()
-                Button("Esci") { NSApplication.shared.terminate(nil) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Termina BOES Audio Bar")
+        Group {
+            if model.showingSettings {
+                AudioSettingsView(model: model, keys: model.keys)
+            } else {
+                audioControls
             }
         }
         .padding(14)
         .frame(width: 336)
+        .fixedSize()
+        .environment(\.locale, language.locale)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { updateSize($0) }
     }
 
-    private var permissionSection: some View {
-        DisclosureGroup("Permessi") {
-            VStack(alignment: .leading, spacing: 6) {
-                permissionRow("Accessibilità", granted: keys.permissions.accessibilityGranted) {
-                    keys.openAccessibilitySettings()
-                }
-                if let monitoring = keys.permissions.inputMonitoringGranted {
-                    permissionRow("Monitoraggio input", granted: monitoring) {
-                        keys.openInputMonitoringSettings()
-                    }
-                }
+    private var audioControls: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(verbatim: "BOES Audio Bar").font(.headline)
+                Spacer()
+                Button(action: showAbout) { Image(systemName: "info.circle") }
+                    .buttonStyle(.borderless)
+                    .help(language.text("About BOES Audio Bar"))
+                    .accessibilityLabel(language.text("About BOES Audio Bar"))
+                Button(action: showSettings) { Image(systemName: "gearshape") }
+                    .buttonStyle(.borderless)
+                    .keyboardShortcut(",", modifiers: .command)
+                    .help(language.text("Settings"))
+                    .accessibilityLabel(language.text("Settings"))
             }
-            .padding(.top, 6)
-        }
-        .font(.subheadline)
-    }
+            Divider()
 
-    private func permissionRow(_ title: String, granted: Bool, open: @escaping () -> Void) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(granted ? "Concesso" : "Da autorizzare")
-                    .font(.caption).foregroundStyle(.secondary)
+            devices(language.text("Output"), icon: "speaker.wave.2", devices: model.outputs, selected: model.outputID, direction: .output)
+            outputVolume
+            Divider()
+            devices(language.text("Input"), icon: "mic", devices: model.inputs, selected: model.inputID, direction: .input)
+            inputVolume
+
+            if let message = model.message {
+                Text(language.text(message)).font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
-            Button("Apri", action: open)
-                .controlSize(.small)
-                .accessibilityLabel("Apri \(title)")
+            Divider()
+            HStack {
+                Spacer()
+                Button(language.text("Quit")) { NSApplication.shared.terminate(nil) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help(language.text("Quit BOES Audio Bar"))
+            }
         }
     }
 
@@ -88,7 +67,7 @@ struct AudioPopover: View {
             Label(title, systemImage: icon)
                 .font(.subheadline.weight(.semibold))
             if devices.isEmpty {
-                Text("Nessun dispositivo disponibile").font(.caption).foregroundStyle(.secondary)
+                Text(language.text("No devices available")).font(.caption).foregroundStyle(.secondary)
             } else if devices.count <= 4 {
                 deviceRows(devices, selected: selected, direction: direction)
             } else {
@@ -112,7 +91,7 @@ struct AudioPopover: View {
                             .opacity(active ? 1 : 0)
                             .accessibilityHidden(true)
                             .frame(width: 13)
-                        Text(device.name).lineLimit(1)
+                        Text(verbatim: device.name).lineLimit(1)
                         Spacer(minLength: 0)
                     }
                     .frame(minHeight: 24)
@@ -136,7 +115,7 @@ struct AudioPopover: View {
                 muted: model.nativeMuted, toggleMute: { model.toggleNativeMute() }
             )
         } else if model.outputID != 0 {
-            Text("Volume regolabile sul dispositivo").font(.caption).foregroundStyle(.secondary)
+            Text(language.text("Adjust the volume on the device.")).font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -145,14 +124,14 @@ struct AudioPopover: View {
             HStack(spacing: 8) {
                 Image(systemName: "mic").accessibilityHidden(true)
                 levelSlider(
-                    "Livello del microfono",
+                    language.text("Microphone level"),
                     value: Binding(get: { (model.inputLevel ?? 0) * 100 }, set: { model.setInputLevel($0 / 100) })
                 )
                 Image(systemName: "mic.fill").accessibilityHidden(true)
             }
             .font(.subheadline)
         } else if model.inputID != 0 {
-            Text("Questo microfono non espone un livello regolabile a macOS.")
+            Text(language.text("This microphone’s level can’t be adjusted in macOS."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -163,7 +142,7 @@ struct AudioPopover: View {
         case .idle:
             EmptyView()
         case .checking:
-            Text("Collegamento all’LG…").font(.caption).foregroundStyle(.secondary)
+            Text(language.text("Connecting to the LG monitor…")).font(.caption).foregroundStyle(.secondary)
         case .ready:
             outputSlider(
                 value: Binding(
@@ -173,9 +152,9 @@ struct AudioPopover: View {
                 muted: lg.controlLevel.isMuted, toggleMute: { lg.toggleMute() }
             )
         case .failed(let reason):
-            Text(reason)
+            Text(language.text(reason))
                 .font(.caption).foregroundStyle(.secondary)
-            Button("Riprova") { model.refreshDevices(recheckLG: true) }
+            Button(language.text("Try Again")) { model.refreshDevices(recheckLG: true) }
                 .controlSize(.small)
         }
     }
@@ -187,12 +166,12 @@ struct AudioPopover: View {
                     Image(systemName: muted ? "speaker.slash.fill" : "speaker.fill")
                 }
                 .buttonStyle(.borderless)
-                .help(muted ? "Riattiva audio" : "Silenzia audio")
-                .accessibilityLabel(muted ? "Riattiva audio" : "Silenzia audio")
+                .help(language.text(muted ? "Unmute" : "Mute"))
+                .accessibilityLabel(language.text(muted ? "Unmute" : "Mute"))
             } else {
                 Image(systemName: "speaker.fill").accessibilityHidden(true)
             }
-            levelSlider("Volume di uscita", value: value)
+            levelSlider(language.text("Output volume"), value: value)
             Image(systemName: "speaker.wave.3.fill").accessibilityHidden(true)
         }
         .font(.subheadline)
@@ -202,6 +181,6 @@ struct AudioPopover: View {
         Slider(value: value, in: 0...100) { Text(title) }
             .labelsHidden()
             .tint(.primary)
-            .accessibilityValue(Text("\(Int(value.wrappedValue.rounded()))%"))
+            .accessibilityValue(language.percent(Int(value.wrappedValue.rounded())))
     }
 }

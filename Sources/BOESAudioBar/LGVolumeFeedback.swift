@@ -51,11 +51,11 @@ final class LGVolumeFeedback {
         return background
     }
 
-    func show(_ level: LGVolumeLevel, on display: UInt32) {
+    func show(_ level: LGVolumeLevel, on display: UInt32, language: AppLanguage) {
         guard let screen = NSScreen.screens.first(where: {
             ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == display
         }) else { return }
-        content.rootView = VolumeReadout(level: level)
+        content.rootView = VolumeReadout(level: level, language: language)
         let frame = screen.visibleFrame
         panel.setFrameOrigin(NSPoint(x: frame.maxX - panel.frame.width - 32,
                                      y: frame.maxY - panel.frame.height - 6))
@@ -79,6 +79,7 @@ struct VolumeReadout: View {
     static let segmentCount = 100 / LGVolumeLevel.keyStep
 
     let level: LGVolumeLevel
+    var language: AppLanguage = .english
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -140,7 +141,7 @@ struct VolumeReadout: View {
                 .strokeBorder(.primary.opacity(contrast == .increased ? 0.45 : 0.16), lineWidth: 0.75)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Volume")
-        .accessibilityValue(level.isMuted ? "Muto" : "\(level.level)%")
+        .accessibilityLabel(language.text("Volume"))
+        .accessibilityValue(level.isMuted ? language.text("Muted") : language.percent(level.level))
     }
 }

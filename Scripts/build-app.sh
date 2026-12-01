@@ -22,6 +22,11 @@ install -m 755 "$binary_dir/$executable" "$contents/MacOS/$executable"
 install -m 644 "$info" "$contents/Info.plist"
 install -m 644 Resources/MenuMark.png "$resources/MenuMark.png"
 install -m 644 Sources/LGDDC/LICENSE "$resources/LGDDC-LICENSE.txt"
+for localization in Sources/BOESAudioBar/Resources/*.lproj; do
+    directory="$resources/$(basename "$localization")"
+    mkdir -p "$directory"
+    install -m 644 "$localization/Localizable.strings" "$directory/Localizable.strings"
+done
 
 if actool="$(xcrun --find actool 2>/dev/null)" && [ -d Artwork/AppIcon.icon ] && \
    [ "$(xcrun --sdk macosx --show-sdk-version | cut -d. -f1)" -ge 26 ]; then

@@ -7,18 +7,27 @@
 
 I built BOES Audio Bar for my **14-inch MacBook Pro with M1 Pro** and **LG UltraWide 34WP75CP-B**. After switching between Bluetooth headphones and the monitor a few times, the LG audio would sometimes stutter or cut out. I wanted to keep using the Mac’s volume keys for the monitor and choose my speakers and microphone from the menu bar.
 
+## Install
+
+Download the Apple silicon ZIP, unzip it and move **BOES Audio Bar.app** to Applications. The builds run on macOS 13 or later and use an ad hoc signature. Gatekeeper may block the downloaded app. You can also build a local copy using the instructions below. [Latest release](https://github.com/boesbo/BOES-Audio-Bar/releases/latest)
+
 ## Using the app
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Artwork/Previews/MenuMark-on-dark.png">
   <img src="Resources/MenuMark.png" width="28" height="20" alt="BOES Audio Bar menu bar icon">
 </picture>
-Click **!B** in the menu bar. Choose your speakers or headphones under **Uscita** (output) and your microphone under **Ingresso** (input). The sliders adjust output volume and microphone gain on devices that support them.
+Click **!B** in the menu bar. Choose your speakers or headphones under **Output** and your microphone under **Input**. The sliders adjust output volume and microphone gain on devices that support them.
 
+The gear button opens **Settings** inside the same macOS menu. You can also press **⌘,** while the app is active. The back arrow returns to the audio controls.
+
+- **Language.** In **Settings**, choose **English**, **Español** or **Italiano**. The interface updates immediately and remembers your choice. On first launch the app uses the first supported language in your macOS language list, with English as the fallback.
 - **Volume keys.** With the LG selected, volume up, volume down and mute control its built-in speakers. The on-screen bar has 20 segments, one for each 5% volume step. Muting empties the bar and crosses out the speaker. Press mute again to restore the previous volume. When macOS switches to Bluetooth headphones, the keys follow the active output.
 - **Remembered volume.** The app reads the LG’s volume when the connection supports it. My Revodok passes volume commands to the monitor. When a read returns an empty reply, as it does on that dock, the app uses the last saved level, or 30% on first use. It sends a new level when you press a volume key, click mute or move the slider.
-- **Permissions.** Open **Permessi** to check Accessibility access for the volume keys and open the relevant macOS settings. After an ad hoc update, System Settings may still show the previous build as authorized. If the keys stop working and the app shows **Da autorizzare**, remove BOES Audio Bar from the Accessibility list, add the installed copy again and enable it.
-- **Login and Dock.** Enable **Avvia al login** to start the app when you sign in. To keep it in the menu bar only, right-click the Dock icon and choose **Nascondi dal Dock**. Use **Mostra nel Dock** to bring it back, or **Esci** to quit.
+- **Permissions.** In **Settings → Permissions**, check Accessibility access for the volume keys. Click **Open** to reach the corresponding macOS settings. After an ad hoc update, System Settings may still show the previous build as authorized. If the keys stop working and the app shows **Permission required**, remove BOES Audio Bar from the Accessibility list, add the installed copy again and enable it.
+- **Login and Dock.** In **Settings**, enable **Open at Login** to start the app when you sign in. The **Show in Dock** checkbox controls whether the app also appears in the Dock. Choose **Quit** in the audio menu to exit.
+
+Click the info button (ⓘ) next to the gear, then choose **View on GitHub** to open this repository.
 
 ## Tested setup
 

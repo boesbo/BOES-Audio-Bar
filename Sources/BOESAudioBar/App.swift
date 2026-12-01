@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @main
@@ -13,9 +14,13 @@ struct BOESAudioBarApp {
 }
 
 @MainActor
-private final class AppDelegate: NSObject, NSApplicationDelegate {
+private final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = AudioBarModel()
-    private let popover = NSPopover()
+    private let audioMenu = NSMenu()
+    private var menuContent: NSHostingView<AudioPopover>?
+    private var menuIsOpen = false
+    private var aboutWindow: NSWindow?
+    private var languageChanges: AnyCancellable?
     private var statusItem: NSStatusItem?
     private var appearance: NSKeyValueObservation?
     private var dockArtwork: DockArtwork?
@@ -23,17 +28,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.setDockVisible(model.dockVisible)
-        let appMenu = NSMenu()
-        let aboutItem = appMenu.addItem(withTitle: "Informazioni su BOES Audio Bar",
-                                        action: #selector(showAbout), keyEquivalent: "")
-        aboutItem.target = self
-        appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Esci da BOES Audio Bar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let menu = NSMenu()
-        let item = NSMenuItem()
-        item.submenu = appMenu
-        menu.addItem(item)
-        NSApp.mainMenu = menu
+        languageChanges = model.$language.removeDuplicates().sink { [weak self] language in
+            self?.updateMenuTitles(language)
+        }
 
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.statusItem = statusItem
@@ -41,15 +38,22 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             button.image = menuIcon()
             button.toolTip = "BOES Audio Bar"
             button.setAccessibilityLabel("BOES Audio Bar")
-            button.target = self
-            button.action = #selector(togglePopover)
         }
-        popover.behavior = .transient
-        let content = NSHostingController(rootView: AudioPopover(model: model, lg: model.lgVolume, keys: model.keys) { [weak self] in
-            self?.showAbout()
-        })
-        content.sizingOptions = [.preferredContentSize]
-        popover.contentViewController = content
+        let content = NSHostingView(rootView: AudioPopover(
+            model: model, lg: model.lgVolume,
+            showSettings: { [weak self] in self?.showSettings() },
+            showAbout: { [weak self] in self?.showAbout() },
+            updateSize: { [weak self] size in self?.menuContent?.setFrameSize(size) }
+        ))
+        menuContent = content
+        content.setFrameSize(content.fittingSize)
+        let controls = NSMenuItem()
+        controls.view = content
+        audioMenu.autoenablesItems = false
+        audioMenu.showsStateColumn = false
+        audioMenu.addItem(controls)
+        audioMenu.delegate = self
+        statusItem.menu = audioMenu
 
         if usesFallbackIcon {
             appearance = NSApp.observe(\.effectiveAppearance, options: [.initial, .new]) { [weak self] _, _ in
@@ -78,7 +82,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        let hide = menu.addItem(withTitle: "Nascondi dal Dock", action: #selector(hideFromDock), keyEquivalent: "")
+        let hide = menu.addItem(withTitle: model.language.text("Hide from Dock"), action: #selector(hideFromDock), keyEquivalent: "")
         hide.target = self
         return menu
     }
@@ -88,7 +92,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !popover.isShown { togglePopover() }
+        if !menuIsOpen { statusItem?.button?.performClick(nil) }
         return false
     }
 
@@ -99,38 +103,54 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().removeObserver(self)
     }
 
-    @objc private func togglePopover() {
-        if popover.isShown {
-            popover.performClose(nil)
-            return
-        }
-        guard let button = statusItem?.button else { return }
+    func menuWillOpen(_ menu: NSMenu) {
+        menuIsOpen = true
         model.refreshMenu()
         updateFallbackIcon()
-        activateApplication()
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        menuIsOpen = false
+        model.showingSettings = false
+    }
+
+    @objc private func showSettings() {
+        model.showingSettings = true
+        if !menuIsOpen { statusItem?.button?.performClick(nil) }
+    }
+
+    private func updateMenuTitles(_ language: AppLanguage) {
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: language.text("About BOES Audio Bar"),
+                        action: #selector(showAbout), keyEquivalent: "").target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: language.text("Settings") + "…",
+                        action: #selector(showSettings), keyEquivalent: ",").target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: language.text("Quit BOES Audio Bar"),
+                        action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let menu = NSMenu()
+        let item = NSMenuItem()
+        item.submenu = appMenu
+        menu.addItem(item)
+        NSApp.mainMenu = menu
+        aboutWindow?.title = language.text("About BOES Audio Bar")
     }
 
     @objc private func showAbout() {
-        popover.performClose(nil)
+        if menuIsOpen { audioMenu.cancelTracking() }
         activateApplication()
         updateFallbackIcon()
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .center
-        let credits = NSMutableAttributedString(
-            string: "Sviluppato da Boes\n\n",
-            attributes: [.font: NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize), .paragraphStyle: paragraph]
-        )
-        credits.append(NSAttributedString(
-            string: "Scegli cuffie, altoparlanti e microfono dalla barra dei menu. Regola il volume di uscita e il livello del microfono, con supporto per il volume del monitor LG UltraWide 34WP75CP-B.",
-            attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .paragraphStyle: paragraph]
-        ))
-        var options: [NSApplication.AboutPanelOptionKey: Any] = [.credits: credits]
-        if let icon = usesFallbackIcon ? NSApp.applicationIconImage : NSRunningApplication.current.icon {
-            options[.applicationIcon] = icon
+        if aboutWindow == nil {
+            let icon = usesFallbackIcon ? NSApp.applicationIconImage : NSRunningApplication.current.icon
+            let window = NSWindow(contentViewController: NSHostingController(rootView: AboutView(model: model, icon: icon)))
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            aboutWindow = window
         }
-        NSApp.orderFrontStandardAboutPanel(options: options)
+        aboutWindow?.title = model.language.text("About BOES Audio Bar")
+        aboutWindow?.makeKeyAndOrderFront(nil)
     }
 
     private func activateApplication() {

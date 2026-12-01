@@ -53,7 +53,7 @@ struct LGVolumeHardware: Sendable {
 @MainActor
 final class LGVolume: ObservableObject {
     enum Status: Equatable {
-        case idle, checking, ready, failed(String)
+        case idle, checking, ready, failed(String.LocalizationValue)
     }
 
     @Published private(set) var status = Status.idle
@@ -126,7 +126,7 @@ final class LGVolume: ObservableObject {
                 } else if result.available && shouldRead {
                     self.displayWithoutReadback = next.display
                 }
-                self.status = result.available ? .ready : .failed("Collegamento al controllo volume LG non disponibile.")
+                self.status = result.available ? .ready : .failed("LG volume control is unavailable.")
             }
         }
     }
@@ -198,7 +198,7 @@ final class LGVolume: ObservableObject {
                 onKeyApplied?(request.level, request.target.display)
             }
         case .failed:
-            status = .failed("Il monitor non ha ricevuto il comando del volume.")
+            status = .failed("The monitor didn’t receive the volume command.")
             pending = nil
         case .inactive:
             pending = nil

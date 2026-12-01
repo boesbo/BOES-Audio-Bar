@@ -16,8 +16,13 @@ final class AudioBarModel: ObservableObject {
     @Published private(set) var inputLevel: Double?
     @Published private(set) var loginEnabled = false
     @Published private(set) var loginNeedsApproval = false
+    @Published private(set) var settingsError: String.LocalizationValue?
+    @Published var showingSettings = false
     @Published private(set) var dockVisible = UserDefaults.standard.object(forKey: "ShowsInDock") as? Bool ?? true
-    @Published private(set) var message: String?
+    @Published private(set) var message: String.LocalizationValue?
+    @Published var language = AppLanguage.preferred() {
+        didSet { language.save() }
+    }
 
     let lgVolume = LGVolume()
     private let volumeFeedback = LGVolumeFeedback()
@@ -32,7 +37,8 @@ final class AudioBarModel: ObservableObject {
 
     func start() {
         lgVolume.onKeyApplied = { [weak self] level, display in
-            self?.volumeFeedback.show(level, on: display)
+            guard let self else { return }
+            volumeFeedback.show(level, on: display, language: language)
         }
         let selectors = [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice,
                          kAudioHardwarePropertyDefaultOutputDevice]
@@ -101,35 +107,36 @@ final class AudioBarModel: ObservableObject {
     func select(_ device: AudioDeviceID, direction: AudioDirection) {
         let available = direction == .output ? outputs : inputs
         let selected = available.contains { $0.id == device } && AudioHardware.select(device, direction: direction)
-        message = selected ? nil : "macOS non ha cambiato il dispositivo."
+        message = selected ? nil : "macOS couldn’t switch devices."
         refreshDevices()
     }
 
     func setNativeLevel(_ level: Double) {
         guard let nativeOutput, AudioHardware.defaultDevice(.output) == nativeOutput.device else { return }
-        message = nativeOutput.setLevel(level) ? nil : "Il volume del dispositivo non è stato cambiato."
+        message = nativeOutput.setLevel(level) ? nil : "Couldn’t change the output volume."
         refreshNativeVolume()
     }
 
     func toggleNativeMute() {
         guard let nativeOutput, AudioHardware.defaultDevice(.output) == nativeOutput.device else { return }
-        message = nativeOutput.toggleMute() ? nil : "Lo stato del muto non è stato cambiato."
+        message = nativeOutput.toggleMute() ? nil : "Couldn’t change the mute setting."
         refreshNativeVolume()
     }
 
     func setInputLevel(_ level: Double) {
         guard let nativeInput, AudioHardware.defaultDevice(.input) == nativeInput.device else { return }
-        message = nativeInput.setLevel(level) ? nil : "Il livello di ingresso del microfono non è stato cambiato."
+        message = nativeInput.setLevel(level) ? nil : "Couldn’t change the microphone level."
         refreshInputVolume()
     }
 
     func setDockVisible(_ visible: Bool) {
         let policy: NSApplication.ActivationPolicy = visible ? .regular : .accessory
         guard NSApp.activationPolicy() == policy || NSApp.setActivationPolicy(policy) else {
-            message = "macOS non ha cambiato la visibilità nel Dock."
+            settingsError = "macOS couldn’t change Dock visibility."
             return
         }
         dockVisible = visible
+        settingsError = nil
         UserDefaults.standard.set(visible, forKey: "ShowsInDock")
     }
 
@@ -141,9 +148,9 @@ final class AudioBarModel: ObservableObject {
             } else {
                 try service.unregister()
             }
-            message = nil
+            settingsError = nil
         } catch {
-            message = "Impossibile aggiornare l’avvio al login: \(error.localizedDescription)"
+            settingsError = "Couldn’t update Open at Login. \(error.localizedDescription)"
         }
         refreshLogin()
     }
