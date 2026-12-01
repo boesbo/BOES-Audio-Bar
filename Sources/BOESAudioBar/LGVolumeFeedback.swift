@@ -76,6 +76,8 @@ final class LGVolumeFeedback {
 }
 
 struct VolumeReadout: View {
+    static let segmentCount = 100 / LGVolumeLevel.keyStep
+
     let level: LGVolumeLevel
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -90,7 +92,16 @@ struct VolumeReadout: View {
         }
     }
 
-    var fillFraction: CGFloat { CGFloat(level.hardwareLevel) / 100 }
+    var filledSegmentCount: Int {
+        let percent = Int(level.hardwareLevel)
+        switch percent {
+        case 0: return 0
+        case 100: return Self.segmentCount
+        default:
+            let nearest = (percent + LGVolumeLevel.keyStep / 2) / LGVolumeLevel.keyStep
+            return min(Self.segmentCount - 1, max(1, nearest))
+        }
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -98,20 +109,22 @@ struct VolumeReadout: View {
                 .font(.system(size: 24))
                 .frame(width: 32, alignment: .leading)
             Canvas { context, size in
-                let segmentCount = 16
                 let gap: CGFloat = 1
-                let pitch = (size.width + gap) / CGFloat(segmentCount)
-                var segments = Path()
-                for index in 0..<segmentCount {
-                    segments.addRect(CGRect(x: CGFloat(index) * pitch, y: 0,
-                                            width: pitch - gap, height: size.height))
+                let pitch = (size.width + gap) / CGFloat(Self.segmentCount)
+                let scale = context.environment.displayScale
+                func edge(_ index: Int) -> CGFloat {
+                    (CGFloat(index) * pitch * scale).rounded() / scale
                 }
                 let bounds = CGRect(origin: .zero, size: size)
                 context.clip(to: Path(roundedRect: bounds, cornerRadius: size.height / 2))
-                context.fill(segments, with: .color(.primary.opacity(0.22)))
-                let filled = CGRect(x: 0, y: 0, width: size.width * fillFraction, height: size.height)
-                context.clip(to: Path(filled))
-                context.fill(segments, with: .color(.primary))
+                let active = filledSegmentCount
+                for index in 0..<Self.segmentCount {
+                    let left = edge(index)
+                    let right = edge(index + 1) - gap
+                    let rect = CGRect(x: left, y: 0, width: right - left, height: size.height)
+                    let color = index < active ? Color.primary : Color.primary.opacity(0.22)
+                    context.fill(Path(rect), with: .color(color))
+                }
             }
             .frame(height: 4)
         }

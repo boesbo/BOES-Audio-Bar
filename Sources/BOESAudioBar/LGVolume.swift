@@ -9,6 +9,8 @@ enum VolumeKey: UInt32 {
 }
 
 struct LGVolumeLevel: Codable, Equatable, Sendable {
+    static let keyStep = 5
+
     let level: Int
     let isMuted: Bool
 
@@ -26,8 +28,8 @@ struct LGVolumeLevel: Codable, Equatable, Sendable {
 
     func pressing(_ key: VolumeKey) -> Self {
         switch key {
-        case .up: Self(level + 5)
-        case .down: Self(level - 5)
+        case .up: Self(level + Self.keyStep)
+        case .down: Self(level - Self.keyStep)
         case .mute: Self(level, muted: !isMuted)
         }
     }
