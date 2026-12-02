@@ -183,16 +183,9 @@ bool BOESLGProbeVolume(uint32_t display, int *level) {
     return true;
 }
 
-bool BOESLGWriteVolume(uint32_t display, uint8_t level) {
-    if (level > 100) {
-        return false;
-    }
-    Transport transport = openTransport(display);
-    if (!transport.service) {
-        return false;
-    }
+static bool writeControl(Transport transport, uint8_t control, uint8_t value) {
     const uint32_t host = 0x51;
-    uint8_t packet[] = {0x84, 0x03, 0x62, 0x00, level, 0x00};
+    uint8_t packet[] = {0x84, 0x03, control, 0x00, value, 0x00};
     packet[5] = 0x6e ^ host ^ packet[0] ^ packet[1] ^ packet[2] ^ packet[3] ^ packet[4];
 
     // Send the same absolute value twice to match the verified HDMI transport.
@@ -202,6 +195,22 @@ bool BOESLGWriteVolume(uint32_t display, uint8_t level) {
         if (writeI2C(transport.service, transport.address, host, packet, sizeof(packet)) == kIOReturnSuccess) {
             sent = true;
         }
+    }
+    return sent;
+}
+
+bool BOESLGWriteVolume(uint32_t display, uint8_t level) {
+    if (level > 100) {
+        return false;
+    }
+    Transport transport = openTransport(display);
+    if (!transport.service) {
+        return false;
+    }
+    bool sent = writeControl(transport, 0x62, level);
+    // This LG keeps hardware mute separate from its speaker volume.
+    if (sent && level > 0) {
+        sent = writeControl(transport, 0x8d, 2);
     }
     CFRelease(transport.service);
     return sent;

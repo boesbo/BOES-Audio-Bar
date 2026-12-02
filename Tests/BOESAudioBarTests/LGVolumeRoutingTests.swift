@@ -7,6 +7,68 @@ import Testing
 struct LGVolumeRoutingTests {
     private let target = LGTarget(audioDevice: 10, display: 20)
 
+    @Test func startupReappliesTheSavedLevelWhenReadbackIsUnavailable() async throws {
+        let writes = OSAllocatedUnfairLock(initialState: [UInt8]())
+        let hardware = LGVolumeHardware(currentOutput: { 10 }, probe: { _, _ in (true, nil) }, write: { _, level in
+            writes.withLock { $0.append(level) }
+            return true
+        })
+        try await withVolume(hardware, savedLevel: LGVolumeLevel(70)) { volume, _ in
+            var feedback: [LGVolumeLevel] = []
+            volume.onKeyApplied = { level, _ in feedback.append(level) }
+            volume.use(target)
+            try await waitUntil { writes.withLock { $0 } == [70] }
+            #expect(volume.controlLevel == LGVolumeLevel(70))
+            #expect(feedback.isEmpty)
+        }
+    }
+
+    @Test func startupPreservesSavedMute() async throws {
+        let writes = OSAllocatedUnfairLock(initialState: [UInt8]())
+        let hardware = LGVolumeHardware(currentOutput: { 10 }, probe: { _, _ in (true, nil) }, write: { _, level in
+            writes.withLock { $0.append(level) }
+            return true
+        })
+        try await withVolume(hardware, savedLevel: LGVolumeLevel(70, muted: true)) { volume, _ in
+            volume.use(target)
+            try await waitUntil { writes.withLock { $0 } == [0] }
+            #expect(volume.controlLevel == LGVolumeLevel(70, muted: true))
+        }
+    }
+
+    @Test func savedVolumeIsNotReappliedToAnInactiveOutput() async throws {
+        let writes = OSAllocatedUnfairLock(initialState: [UInt8]())
+        let hardware = LGVolumeHardware(currentOutput: { 11 }, probe: { _, _ in (true, nil) }, write: { _, level in
+            writes.withLock { $0.append(level) }
+            return true
+        })
+        try await withVolume(hardware, savedLevel: LGVolumeLevel(70)) { volume, _ in
+            volume.use(target)
+            try await waitUntil { volume.status == .ready }
+            #expect(writes.withLock { $0 }.isEmpty)
+            #expect(!volume.handle(.up, down: true, repeated: false))
+        }
+    }
+
+    @Test func keysAndSliderReapplyVolumeAtTheUpperLimit() async throws {
+        let writes = OSAllocatedUnfairLock(initialState: [UInt8]())
+        let hardware = LGVolumeHardware(currentOutput: { 10 }, probe: { _, _ in (true, 100) }, write: { _, level in
+            writes.withLock { $0.append(level) }
+            return true
+        })
+        try await withVolume(hardware) { volume, _ in
+            var feedback: [Int] = []
+            volume.onKeyApplied = { level, _ in feedback.append(level.level) }
+            volume.use(target)
+            try await waitUntil { volume.status == .ready }
+            #expect(writes.withLock { $0 }.isEmpty)
+            #expect(volume.handle(.up, down: true, repeated: false))
+            try await waitUntil { feedback == [100] }
+            volume.setLevel(100)
+            try await waitUntil { writes.withLock { $0 } == [100, 100] }
+        }
+    }
+
     @Test func screenNotificationKeepsTheLastOfSeveralKeys() async throws {
         let writes = DelayedWrites()
         defer { writes.release.signal() }
@@ -54,7 +116,7 @@ struct LGVolumeRoutingTests {
             #expect(volume.controlLevel == LGVolumeLevel(35))
             #expect(volume.handle(.up, down: true, repeated: false))
             try await waitUntil { feedback == [40] }
-            #expect(writes.levels == [35, 40])
+            #expect(writes.levels == [35, 35, 40])
         }
     }
 
@@ -86,10 +148,13 @@ struct LGVolumeRoutingTests {
         }
     }
 
-    private func withVolume(_ hardware: LGVolumeHardware,
+    private func withVolume(_ hardware: LGVolumeHardware, savedLevel: LGVolumeLevel? = nil,
                             run: @MainActor (LGVolume, UserDefaults) async throws -> Void) async throws {
         let suite = "BOESAudioBarTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
+        if let savedLevel {
+            defaults.set(try JSONEncoder().encode(savedLevel), forKey: "LGVolumeState")
+        }
         let volume = LGVolume(defaults: defaults, hardware: hardware)
         defer {
             volume.use(nil)

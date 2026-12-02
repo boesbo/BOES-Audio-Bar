@@ -127,6 +127,9 @@ final class LGVolume: ObservableObject {
                     self.displayWithoutReadback = next.display
                 }
                 self.status = result.available ? .ready : .failed("LG volume control is unavailable.")
+                if result.available && result.level == nil, let saved = self.storedLevel {
+                    self.request(saved)
+                }
             }
         }
     }
@@ -154,10 +157,6 @@ final class LGVolume: ObservableObject {
     @discardableResult
     private func request(_ level: LGVolumeLevel, showsFeedback: Bool = false) -> Bool {
         guard let target = activeTarget else { return false }
-        if level == visibleLevel {
-            if showsFeedback && level == storedLevel { onKeyApplied?(level, target.display) }
-            return true
-        }
         pending = Request(target: target, revision: revision, level: level, showsFeedback: showsFeedback)
         sendPending()
         updateVisibleLevel()
